@@ -1,0 +1,291 @@
+generator client {
+	provider = "prisma-client-js"
+}
+
+datasource db {
+	provider = "sqlite"
+	url      = env("DATABASE_URL")
+}
+
+// --- ENUMS ---
+enum CashDayStatus {
+	OPEN
+	LOCKED
+	CLOSED
+	REOPENED
+}
+
+// --- UTILISATEURS, ROLES, PERMISSIONS ---
+model User {
+	id           String   @id @default(uuid())
+	email        String   @unique
+	passwordHash String
+	name         String
+	isActive     Boolean  @default(true)
+	roleId       String
+	role         Role     @relation(fields: [roleId], references: [id])
+	employee     Employee?
+	createdAt    DateTime @default(now())
+	updatedAt    DateTime @updatedAt
+}
+
+model Role {
+	id          String      @id @default(uuid())
+	name        String      @unique
+	permissions Permission[]
+	users       User[]
+}
+
+model Permission {
+	id    String @id @default(uuid())
+	name  String @unique
+	roles Role[]
+}
+
+model Employee {
+	id        String  @id @default(uuid())
+	userId    String  @unique
+	user      User    @relation(fields: [userId], references: [id])
+	firstName String
+	lastName  String
+	isActive  Boolean @default(true)
+}
+
+// --- ACTIVITES ---
+model Activity {
+	id          String      @id @default(uuid())
+	name        String
+	isActive    Boolean     @default(true)
+	cashDays    CashDay[]
+	revenues    Revenue[]
+	expenses    Expense[]
+	fundings    Funding[]
+	bankDeposits    BankDeposit[]
+	bankWithdrawals BankWithdrawal[]
+	createdAt   DateTime    @default(now())
+	updatedAt   DateTime    @updatedAt
+}
+
+// --- JOURNEES DE CAISSE ---
+model CashDay {
+	id           String         @id @default(uuid())
+	activityId   String
+	activity     Activity       @relation(fields: [activityId], references: [id])
+	date         DateTime
+	status       CashDayStatus
+	revenues     Revenue[]
+	expenses     Expense[]
+	fundings     Funding[]
+	bankDeposits    BankDeposit[]
+	bankWithdrawals BankWithdrawal[]
+	ticketings   Ticketing[]
+	physicalCounts PhysicalCount[]
+	closures     Closure[]
+	reopenRequests ReopenRequest[]
+	createdAt    DateTime       @default(now())
+	updatedAt    DateTime       @updatedAt
+	@@unique([activityId, date])
+}
+
+// --- FLUX FINANCIERS ---
+model Revenue {
+	id            String      @id @default(uuid())
+	activityId    String
+	activity      Activity    @relation(fields: [activityId], references: [id])
+	cashDayId     String?
+	cashDay       CashDay?    @relation(fields: [cashDayId], references: [id])
+	amount        Float
+	typeId        String
+	type          RevenueType @relation(fields: [typeId], references: [id])
+	paymentMethodId String
+	paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+	createdAt     DateTime    @default(now())
+	updatedAt     DateTime    @updatedAt
+	isCancelled   Boolean     @default(false)
+}
+
+model Expense {
+	id            String      @id @default(uuid())
+	activityId    String
+	activity      Activity    @relation(fields: [activityId], references: [id])
+	cashDayId     String?
+	cashDay       CashDay?    @relation(fields: [cashDayId], references: [id])
+	amount        Float
+	categoryId    String
+	category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+	createdAt     DateTime    @default(now())
+	updatedAt     DateTime    @updatedAt
+	isCancelled   Boolean     @default(false)
+}
+
+model Funding {
+	id            String      @id @default(uuid())
+	activityId    String
+	activity      Activity    @relation(fields: [activityId], references: [id])
+	cashDayId     String?
+	cashDay       CashDay?    @relation(fields: [cashDayId], references: [id])
+	amount        Float
+	typeId        String
+	type          FundingType @relation(fields: [typeId], references: [id])
+	createdAt     DateTime    @default(now())
+	updatedAt     DateTime    @updatedAt
+	isCancelled   Boolean     @default(false)
+}
+
+// --- BANQUE ---
+model BankAccount {
+	id          String      @id @default(uuid())
+	name        String
+	bankId      String
+	bank        Bank        @relation(fields: [bankId], references: [id])
+	isActive    Boolean     @default(true)
+	deposits    BankDeposit[]
+	withdrawals BankWithdrawal[]
+	createdAt   DateTime    @default(now())
+	updatedAt   DateTime    @updatedAt
+}
+
+model BankDeposit {
+	id            String      @id @default(uuid())
+	activityId    String
+	activity      Activity    @relation(fields: [activityId], references: [id])
+	cashDayId     String?
+	cashDay       CashDay?    @relation(fields: [cashDayId], references: [id])
+	bankAccountId String
+	bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
+	amount        Float
+	provenance    String
+	createdAt     DateTime    @default(now())
+	updatedAt     DateTime    @updatedAt
+	isCancelled   Boolean     @default(false)
+}
+
+model BankWithdrawal {
+	id            String      @id @default(uuid())
+	activityId    String
+	activity      Activity    @relation(fields: [activityId], references: [id])
+	cashDayId     String?
+	cashDay       CashDay?    @relation(fields: [cashDayId], references: [id])
+	bankAccountId String
+	bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id])
+	amount        Float
+	destination   String
+	createdAt     DateTime    @default(now())
+	updatedAt     DateTime    @updatedAt
+	isCancelled   Boolean     @default(false)
+}
+
+// --- BILLETTERIE / PHYSICAL COUNT ---
+model Ticketing {
+	id          String      @id @default(uuid())
+	cashDayId   String
+	cashDay     CashDay     @relation(fields: [cashDayId], references: [id])
+	denominationId String
+	denomination Denomination @relation(fields: [denominationId], references: [id])
+	quantity    Int
+	createdAt   DateTime    @default(now())
+}
+
+model PhysicalCount {
+	id          String      @id @default(uuid())
+	cashDayId   String
+	cashDay     CashDay     @relation(fields: [cashDayId], references: [id])
+	amount      Float
+	createdAt   DateTime    @default(now())
+}
+
+// --- CLOTURE / REOUVERTURE ---
+model Closure {
+	id          String      @id @default(uuid())
+	cashDayId   String
+	cashDay     CashDay     @relation(fields: [cashDayId], references: [id])
+	closedAt    DateTime    @default(now())
+	closedById  String
+	closedBy    User        @relation(fields: [closedById], references: [id])
+	isFinal     Boolean     @default(true)
+}
+
+model ReopenRequest {
+	id            String      @id @default(uuid())
+	cashDayId     String
+	cashDay       CashDay     @relation(fields: [cashDayId], references: [id])
+	requestedById String
+	requestedBy   User        @relation(fields: [requestedById], references: [id])
+	reasonId      String
+	reason        ReopenReason @relation(fields: [reasonId], references: [id])
+	status        String      // PENDING, APPROVED, REJECTED
+	createdAt     DateTime    @default(now())
+	approvedById  String?
+	approvedBy    User?       @relation("ApprovedBy", fields: [approvedById], references: [id])
+	approvedAt    DateTime?
+	rejectedAt    DateTime?
+}
+
+// --- AUDIT / HISTORIQUE ---
+model AuditLog {
+	id          String      @id @default(uuid())
+	userId      String
+	user        User        @relation(fields: [userId], references: [id])
+	action      String
+	entity      String
+	entityId    String
+	oldValue    String?
+	newValue    String?
+	createdAt   DateTime    @default(now())
+}
+
+model Revision {
+	id          String      @id @default(uuid())
+	entity      String
+	entityId    String
+	changes     String
+	createdAt   DateTime    @default(now())
+}
+
+// --- REFERENTIELS ---
+model PaymentMethod {
+	id        String      @id @default(uuid())
+	name      String      @unique
+	revenues  Revenue[]
+}
+
+model RevenueType {
+	id        String      @id @default(uuid())
+	name      String      @unique
+	revenues  Revenue[]
+}
+
+model ExpenseCategory {
+	id        String      @id @default(uuid())
+	name      String      @unique
+	expenses  Expense[]
+}
+
+model FundingType {
+	id        String      @id @default(uuid())
+	name      String      @unique
+	fundings  Funding[]
+}
+
+model Bank {
+	id        String      @id @default(uuid())
+	name      String      @unique
+	accounts  BankAccount[]
+}
+
+model Denomination {
+	id        String      @id @default(uuid())
+	value     Float
+	tickets   Ticketing[]
+}
+
+model ReopenReason {
+	id        String      @id @default(uuid())
+	label     String      @unique
+	requests  ReopenRequest[]
+}
+
+model GapReason {
+	id        String      @id @default(uuid())
+	label     String      @unique
+}

@@ -1,0 +1,1 @@
+// TODO: Enum et helpers pour les états d'action
